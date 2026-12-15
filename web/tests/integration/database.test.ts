@@ -3,7 +3,7 @@ import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../../src/lib/prisma";
 
-test("fundraiser profile, independent review and campaign updates", async () => {
+test("campaign lifecycle, finance and platform relations", async () => {
   const rollback = new Error("rollback test data");
   const slug = randomUUID();
   try {
@@ -47,6 +47,41 @@ test("fundraiser profile, independent review and campaign updates", async () => 
         data: { campaignId: campaign.id, requestedById: user.id, amount: "5", idempotencyKey: slug }
       });
       assert.equal(withdrawal.status, "PENDING");
+      const userId = user.id;
+      const campaignId = campaign.id;
+      const account = await db.bankAccount.create({
+        data: { userId, providerReference: slug, lastFour: "0123" }
+      });
+      const destination = { bankAccountId: account.id, requestedById: userId };
+      await db.withdrawal.update({ where: { id: withdrawal.id }, data: destination });
+      await db.document.create({
+        data: { ownerId: userId, kycId: user.kycVerifications[0].id, storageKey: slug, mediaType: "application/pdf" }
+      });
+      await db.fraudAnalysis.create({
+        data: { campaignId, modelVersion: "test", score: 10, rationale: "Fixture" }
+      });
+      const chat = await db.chatSession.create({
+        data: { userId, messages: { create: { role: "USER", content: "Hello" } } },
+        include: { messages: true }
+      });
+      assert.equal(chat.messages.length, 1);
+      await db.notification.create({ data: { userId, type: "UPDATE", message: "Test" } });
+      await db.bookmark.create({ data: { campaignId, userId } });
+      await db.comment.create({ data: { campaignId, authorId: userId, body: "Test" } });
+      const report = await db.report.create({ data: { campaignId, reporterId: userId, reason: "Example" } });
+      assert.equal(report.status, "OPEN");
+      await db.auditLog.create({
+        data: { actorId: userId, action: "CREATE", entityType: "Report", entityId: report.id }
+      });
+      const event = { provider: "test", eventId: slug, eventType: "paid", paymentId: payment.id };
+      const inserted = await db.webhookEvent.createMany({ data: [event, event], skipDuplicates: true });
+      assert.equal(inserted.count, 1);
+      await db.$executeRawUnsafe("SAVEPOINT owner_check");
+      await assert.rejects(
+        db.withdrawal.update({ where: { id: withdrawal.id }, data: { requestedById: admin.id } }),
+        { code: "P2003" }
+      );
+      await db.$executeRawUnsafe("ROLLBACK TO SAVEPOINT owner_check");
       await db.expense.create({
         data: { campaignId: campaign.id, recordedById: user.id, description: "Supplies",
           incurredAt: new Date(), amount: "1.25" }

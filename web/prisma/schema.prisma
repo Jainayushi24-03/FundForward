@@ -20,6 +20,14 @@ enum UserStatus {
 }
 
 model User {
+  bankAccounts     BankAccount[]
+  documents        Document[]
+  chats            ChatSession[]
+  notifications    Notification[]
+  bookmarks        Bookmark[]
+  comments         Comment[]
+  auditLogs        AuditLog[]
+  reports          Report[]
   donations        Donation[]
   withdrawals      Withdrawal[]
   expenses         Expense[]
@@ -116,19 +124,21 @@ model UserProfile {
 }
 
 model KycVerification {
-  id                String    @id @default(cuid())
+  documents         Document[]
+  id                String     @id @default(cuid())
   userId            String
-  status            KycStatus @default(PENDING)
-  providerReference String?   @unique
-  rejectionReason   String?   @db.Text
+  status            KycStatus  @default(PENDING)
+  providerReference String?    @unique
+  rejectionReason   String?    @db.Text
   reviewedById      String?
   reviewedAt        DateTime?
   expiresAt         DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-  applicant         User      @relation("KycApplicant", fields: [userId], references: [id], onDelete: Restrict)
-  reviewer          User?     @relation("KycReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  applicant         User       @relation("KycApplicant", fields: [userId], references: [id], onDelete: Restrict)
+  reviewer          User?      @relation("KycReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
+  @@unique([id, userId])
   @@index([userId, status])
   @@index([status, createdAt])
   @@index([reviewedById])
@@ -155,6 +165,11 @@ model Category {
 }
 
 model Campaign {
+  documents    Document[]
+  analyses     FraudAnalysis[]
+  bookmarks    Bookmark[]
+  comments     Comment[]
+  reports      Report[]
   donations    Donation[]
   withdrawals  Withdrawal[]
   expenses     Expense[]
@@ -233,15 +248,16 @@ enum PaymentStatus {
 }
 
 model Payment {
-  id                String        @id @default(cuid())
-  amount            Decimal       @db.Decimal(14, 2)
-  status            PaymentStatus @default(PENDING)
-  idempotencyKey    String        @unique
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  events            WebhookEvent[]
+  id                String         @id @default(cuid())
+  amount            Decimal        @db.Decimal(14, 2)
+  status            PaymentStatus  @default(PENDING)
+  idempotencyKey    String         @unique
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
   donationId        String
-  donation          Donation      @relation(fields: [donationId], references: [id], onDelete: Restrict)
-  providerPaymentId String?       @unique
+  donation          Donation       @relation(fields: [donationId], references: [id], onDelete: Restrict)
+  providerPaymentId String?        @unique
   providerOrderId   String
   refunds           Refund[]
 
@@ -282,6 +298,8 @@ enum WithdrawalStatus {
 }
 
 model Withdrawal {
+  bankAccountId      String?
+  bankAccount        BankAccount?     @relation(fields: [bankAccountId, requestedById], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
   id                 String           @id @default(cuid())
   amount             Decimal          @db.Decimal(14, 2)
   status             WithdrawalStatus @default(PENDING)
@@ -294,6 +312,7 @@ model Withdrawal {
   requestedBy        User             @relation(fields: [requestedById], references: [id], onDelete: Restrict)
   providerTransferId String?          @unique
 
+  @@index([bankAccountId])
   @@index([requestedById])
   @@index([campaignId, status])
   @@map("withdrawals")
@@ -316,4 +335,173 @@ model Expense {
   @@index([recordedById])
   @@index([campaignId, incurredAt])
   @@map("expenses")
+}
+
+model BankAccount {
+  id                String       @id @default(cuid())
+  userId            String
+  user              User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  providerReference String       @unique
+  lastFour          String       @db.Char(4)
+  verifiedAt        DateTime?
+  createdAt         DateTime     @default(now())
+  withdrawals       Withdrawal[]
+
+  @@unique([id, userId])
+  @@index([userId])
+  @@map("bank_accounts")
+}
+
+model Document {
+  id         String           @id @default(cuid())
+  ownerId    String
+  owner      User             @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  storageKey String           @unique
+  mediaType  String
+  campaignId String?
+  campaign   Campaign?        @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  kycId      String?
+  kyc        KycVerification? @relation(fields: [kycId, ownerId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  createdAt  DateTime         @default(now())
+
+  @@index([ownerId])
+  @@index([campaignId])
+  @@index([kycId])
+  @@map("documents")
+}
+
+model FraudAnalysis {
+  id           String   @id @default(cuid())
+  campaignId   String
+  campaign     Campaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  modelVersion String
+  score        Int
+  rationale    String
+  createdAt    DateTime @default(now())
+
+  @@index([campaignId, createdAt])
+  @@map("fraud_analyses")
+}
+
+model ChatSession {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+  messages  ChatMessage[]
+
+  @@index([userId, createdAt])
+  @@map("chat_sessions")
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      ChatRole
+  content   String
+  citations Json?
+  createdAt DateTime    @default(now())
+
+  @@index([sessionId, createdAt, id])
+  @@map("chat_messages")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  message   String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model Bookmark {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([userId, campaignId])
+  @@index([campaignId])
+  @@map("bookmarks")
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  authorId   String?
+  author     User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  body       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([campaignId, createdAt])
+  @@index([authorId])
+  @@map("comments")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@map("audit_logs")
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+model Report {
+  id         String       @id @default(cuid())
+  reporterId String?
+  reporter   User?        @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  campaignId String
+  campaign   Campaign     @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  reason     String
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([campaignId])
+  @@index([reporterId])
+  @@index([status, createdAt])
+  @@map("reports")
+}
+
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  provider    String
+  eventId     String
+  eventType   String
+  paymentId   String?
+  payment     Payment?  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@unique([provider, eventId])
+  @@index([paymentId])
+  @@index([processedAt, receivedAt])
+  @@map("webhook_events")
 }
