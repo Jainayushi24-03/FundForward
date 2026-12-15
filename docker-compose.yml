@@ -1,0 +1,32 @@
+services:
+  web:
+    build: ./web
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      AI_SERVICE_URL: http://ai-service:8000
+  ai-service:
+    build: ./ai-service
+    ports: ["127.0.0.1:8000:8000"]
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: fundforward
+      POSTGRES_USER: fundforward
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fundforward -d fundforward"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  pgdata:

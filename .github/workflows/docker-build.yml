@@ -1,0 +1,9 @@
+name: docker-build
+on: workflow_dispatch
+permissions: {}
+jobs:
+  placeholder:
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Pending implementation"
