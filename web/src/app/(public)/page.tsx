@@ -1,3 +1,4 @@
+import { Button } from "../../components/ui/button";
 import { auth, signOut } from "../../auth";
 
 export default async function Home() {
@@ -12,7 +13,7 @@ export default async function Home() {
             "use server";
             await signOut({ redirectTo: "/" });
           }}>
-            <button type="submit">Sign out</button>
+            <Button type="submit" className="mt-4">Sign out</Button>
           </form>
         </>
       ) : (

@@ -35,3 +35,14 @@ In web, after the migrations, run `npx.cmd prisma db seed`. This adds eight star
 Keep DATABASE_URL in web/.env.local. Add AUTH_URL=http://localhost:3000, a random AUTH_SECRET, AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET. Register http://localhost:3000/api/auth/callback/google as the redirect URI for the Google web client. Keep the file private. Compose reads it when starting web and overrides DATABASE_URL for the Docker network.
 
 Run `npm.cmd run dev` from web with PostgreSQL running. Open http://localhost:3000 and choose Sign in with Google. The first verified sign-in creates a donor. Auth.js uses database sessions and checks account status. To run web in Docker instead, use `docker compose up -d --build web` from the project root with Compose 2.24 or newer.
+
+## Local readiness check
+
+From the root run `docker compose up -d postgres redis ai-service`. Port 6379 is bound to loopback for local development. From web, run `npm.cmd ci`, `npx.cmd prisma generate` and `npm.cmd run dev` after the database and Google setup above.
+
+- /api/health returns HTTP 200 when configuration, PostgreSQL, Redis and FastAPI pass, or 503 with boolean results. This checks the format of settings, not Google credentials.
+- /api/categories caches the public list for 60 seconds with a database fallback.
+- /dashboard/donor, /dashboard/fundraiser and /dashboard/admin require an active matching role. Check permissions in each new server action and API as well.
+- For host development REDIS_URL and AI_SERVICE_URL default to loopback on ports 6379 and 8000. Compose overrides both.
+
+Use `npx.cmd tsx --test tests/unit/access.test.ts` to run the role checks.
