@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  DONOR
+  FUNDRAISER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+model User {
+  id               String            @id @default(cuid())
+  name             String?
+  email            String            @unique
+  emailVerified    DateTime?
+  passwordHash     String?
+  image            String?
+  phone            String?           @unique
+  role             UserRole          @default(DONOR)
+  status           UserStatus        @default(ACTIVE)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  lastLoginAt      DateTime?
+  accounts         Account[]
+  sessions         Session[]
+  profile          UserProfile?
+  kycVerifications KycVerification[] @relation("KycApplicant")
+  kycReviews       KycVerification[] @relation("KycReviewer")
+  campaigns        Campaign[]
+  updates          CampaignUpdate[]
+
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@index([expires])
+  @@map("verification_tokens")
+}
+
+enum KycStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+model UserProfile {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  bio         String?   @db.Text
+  dateOfBirth DateTime? @db.Date
+  city        String?
+  state       String?
+  country     String?
+  postalCode  String?
+  website     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model KycVerification {
+  id                String    @id @default(cuid())
+  userId            String
+  status            KycStatus @default(PENDING)
+  providerReference String?   @unique
+  rejectionReason   String?   @db.Text
+  reviewedById      String?
+  reviewedAt        DateTime?
+  expiresAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  applicant         User      @relation("KycApplicant", fields: [userId], references: [id], onDelete: Restrict)
+  reviewer          User?     @relation("KycReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@index([reviewedById])
+  @@map("kyc_verifications")
+}
+
+enum CampaignStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  PAUSED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  slug      String     @unique
+  campaigns Campaign[]
+
+  @@map("categories")
+}
+
+model Campaign {
+  id           String           @id @default(cuid())
+  fundraiserId String
+  categoryId   String
+  title        String
+  slug         String           @unique
+  description  String
+  coverImage   String?
+  goalAmount   Decimal          @db.Decimal(14, 2)
+  currency     String           @default("INR") @db.Char(3)
+  status       CampaignStatus   @default(DRAFT)
+  publishedAt  DateTime?
+  endsAt       DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  fundraiser   User             @relation(fields: [fundraiserId], references: [id], onDelete: Restrict)
+  category     Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  updates      CampaignUpdate[]
+
+  @@index([fundraiserId, status])
+  @@index([categoryId, status])
+  @@index([status, publishedAt])
+  @@map("campaigns")
+}
+
+model CampaignUpdate {
+  id         String   @id @default(cuid())
+  campaignId String
+  authorId   String
+  title      String
+  content    String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([campaignId, createdAt])
+  @@index([authorId])
+  @@map("campaign_updates")
+}
