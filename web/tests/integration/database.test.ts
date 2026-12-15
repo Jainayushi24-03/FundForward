@@ -30,6 +30,27 @@ test("fundraiser profile, independent review and campaign updates", async () => 
       });
       assert.equal(campaign.status, "DRAFT");
       assert.equal(campaign.updates.length, 1);
+      const donation = await db.donation.create({
+        data: { campaignId: campaign.id, amount: "10.25", idempotencyKey: slug }
+      });
+      const payment = await db.payment.create({
+        data: {
+          donationId: donation.id, providerOrderId: slug, idempotencyKey: slug,
+          amount: donation.amount, status: "SUCCEEDED"
+        }
+      });
+      const refund = await db.refund.create({
+        data: { paymentId: payment.id, amount: "2.50", idempotencyKey: slug }
+      });
+      assert.equal(refund.amount.toFixed(2), "2.50");
+      const withdrawal = await db.withdrawal.create({
+        data: { campaignId: campaign.id, requestedById: user.id, amount: "5", idempotencyKey: slug }
+      });
+      assert.equal(withdrawal.status, "PENDING");
+      await db.expense.create({
+        data: { campaignId: campaign.id, recordedById: user.id, description: "Supplies",
+          incurredAt: new Date(), amount: "1.25" }
+      });
       throw rollback;
     }), error => error === rollback);
   } finally {

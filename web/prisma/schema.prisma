@@ -20,6 +20,9 @@ enum UserStatus {
 }
 
 model User {
+  donations        Donation[]
+  withdrawals      Withdrawal[]
+  expenses         Expense[]
   id               String            @id @default(cuid())
   name             String?
   email            String            @unique
@@ -152,6 +155,9 @@ model Category {
 }
 
 model Campaign {
+  donations    Donation[]
+  withdrawals  Withdrawal[]
+  expenses     Expense[]
   id           String           @id @default(cuid())
   fundraiserId String
   categoryId   String
@@ -190,4 +196,124 @@ model CampaignUpdate {
   @@index([campaignId, createdAt])
   @@index([authorId])
   @@map("campaign_updates")
+}
+
+enum DonationStatus {
+  PENDING
+  PAID
+  CANCELLED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+model Donation {
+  id             String         @id @default(cuid())
+  amount         Decimal        @db.Decimal(14, 2)
+  status         DonationStatus @default(PENDING)
+  idempotencyKey String         @unique
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  campaignId     String
+  campaign       Campaign       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  donorId        String?
+  donor          User?          @relation(fields: [donorId], references: [id], onDelete: SetNull)
+  anonymous      Boolean        @default(false)
+  payments       Payment[]
+
+  @@index([campaignId, status])
+  @@index([donorId, createdAt])
+  @@map("donations")
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  amount            Decimal       @db.Decimal(14, 2)
+  status            PaymentStatus @default(PENDING)
+  idempotencyKey    String        @unique
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  donationId        String
+  donation          Donation      @relation(fields: [donationId], references: [id], onDelete: Restrict)
+  providerPaymentId String?       @unique
+  providerOrderId   String
+  refunds           Refund[]
+
+  @@index([providerOrderId])
+  @@index([donationId, status])
+  @@map("payments")
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+model Refund {
+  id               String       @id @default(cuid())
+  amount           Decimal      @db.Decimal(14, 2)
+  status           RefundStatus @default(PENDING)
+  idempotencyKey   String       @unique
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  paymentId        String
+  payment          Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  providerRefundId String?      @unique
+  reason           String?
+
+  @@index([paymentId, status])
+  @@map("refunds")
+}
+
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PROCESSING
+  PAID
+  FAILED
+}
+
+model Withdrawal {
+  id                 String           @id @default(cuid())
+  amount             Decimal          @db.Decimal(14, 2)
+  status             WithdrawalStatus @default(PENDING)
+  idempotencyKey     String           @unique
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  campaignId         String
+  campaign           Campaign         @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  requestedById      String
+  requestedBy        User             @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  providerTransferId String?          @unique
+
+  @@index([requestedById])
+  @@index([campaignId, status])
+  @@map("withdrawals")
+}
+
+model Expense {
+  id     String  @id @default(cuid())
+  amount Decimal @db.Decimal(14, 2)
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  campaignId       String
+  campaign         Campaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  recordedById     String
+  recordedBy       User     @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  description      String
+  receiptReference String?
+  incurredAt       DateTime
+
+  @@index([recordedById])
+  @@index([campaignId, incurredAt])
+  @@map("expenses")
 }
