@@ -6,3 +6,6 @@ __pycache__/
 .venv/
 *.pyc
 /web/src/generated/prisma/
+
+/web/next-env.d.ts
+*.tsbuildinfo

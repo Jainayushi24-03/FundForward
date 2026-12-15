@@ -1,6 +1,6 @@
 # FundForward
 
-Development scaffold with Next.js, FastAPI, PostgreSQL and Redis. Only the landing page and AI health route are implemented. Database models are available for auth, profiles, KYC and campaigns. Application routes, cache integration, workflows, production configuration and remaining modules are placeholders.
+FundForward uses Next.js, FastAPI, PostgreSQL and Redis. Google sign-in, category seeding and the AI health route are implemented. Campaign and payment workflows are still under development.
 
 ## Local Docker setup
 
@@ -27,3 +27,11 @@ npx.cmd prisma migrate deploy
 To run the rollback-only integration test against a development database, use `node --env-file=.env.local --import tsx --test tests/integration/database.test.ts`.
 
 The initial migration requires a database without conflicting tables. Review existing database history before deploying. The schema stores KYC review references, excludes identity document numbers, and blocks self-review. The application still needs to enforce reviewer and author permissions. Campaign goals default to INR.
+
+## Seed categories and sign in
+
+In web, after the migrations, run `npx.cmd prisma db seed`. This adds eight starter categories, skips existing names and slugs, and creates no users.
+
+Keep DATABASE_URL in web/.env.local. Add AUTH_URL=http://localhost:3000, a random AUTH_SECRET, AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET. Register http://localhost:3000/api/auth/callback/google as the redirect URI for the Google web client. Keep the file private. Compose reads it when starting web and overrides DATABASE_URL for the Docker network.
+
+Run `npm.cmd run dev` from web with PostgreSQL running. Open http://localhost:3000 and choose Sign in with Google. The first verified sign-in creates a donor. Auth.js uses database sessions and checks account status. To run web in Docker instead, use `docker compose up -d --build web` from the project root with Compose 2.24 or newer.

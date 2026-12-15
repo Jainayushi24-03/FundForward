@@ -1,5 +1,8 @@
 services:
   web:
+    env_file:
+      - path: ./web/.env.local
+        required: false
     build: ./web
     ports: ["127.0.0.1:3000:3000"]
     environment:
