@@ -2,24 +2,26 @@
   "name": "fundforward",
   "private": true,
   "scripts": {
-    "dev": "next dev"
+    "dev": "next dev",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.10.1",
-    "@prisma/client": "^7.10.1",
-    "dotenv": "^18.0.10",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "dotenv": "18.0.10",
     "next": "^16",
-    "pg": "^8.23.1",
+    "pg": "8.23.1",
     "react": "^19",
     "react-dom": "^19"
   },
   "devDependencies": {
     "@types/node": "^22",
-    "@types/pg": "^8.23.1",
+    "@types/pg": "^8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "prisma": "^7.10.1",
-    "tsx": "^4.23.16",
+    "prisma": "7.10.1",
+    "tsx": "4.23.16",
     "typescript": "^5"
   }
 }
