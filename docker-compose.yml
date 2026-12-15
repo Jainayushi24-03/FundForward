@@ -4,11 +4,15 @@ services:
     ports: ["127.0.0.1:3000:3000"]
     environment:
       AI_SERVICE_URL: http://ai-service:8000
+      DATABASE_URL: "postgresql://fundforward:${POSTGRES_PASSWORD}@postgres:5432/fundforward?schema=public"
+      REDIS_URL: "redis://redis:6379"
   ai-service:
     build: ./ai-service
     ports: ["127.0.0.1:8000:8000"]
   postgres:
     image: postgres:16-alpine
+    ports:
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_DB: fundforward
       POSTGRES_USER: fundforward
